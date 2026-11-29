@@ -1,10 +1,23 @@
 #include<stdio.h>
 #include<stdlib.h>
 #include "common.h"
+#include "hardware.h"
 //FUNCIONES DPAD
 unsigned int leer_dpad(){
     volatile unsigned int* ptr_dpad=(volatile unsigned int*)D_PAD_0_BASE;
-    return *ptr_dpad;
+    if (*ptr_dpad!=0)
+    {
+        return 1;
+    }else if(*(ptr_dpad+1) != 0)
+    {
+        return 2;
+    }else if(*(ptr_dpad+2) !=0){
+        return 3;
+    }else if(*(ptr_dpad+3) != 0){
+        return 4;
+    }
+    return 0;
+
 }
 
 //FUNCIONES SWTICHES
@@ -18,5 +31,38 @@ void prender_led(int x, int y, unsigned int color) {
     volatile unsigned int* xy_led = (volatile unsigned int*)LED_MATRIX_0_BASE;
     xy_led+=y+(x*LED_MATRIX_0_WIDTH);
     *xy_led=color;
+
+}
+
+//Limpiar tablero
+void limpiar_pantalla(){
+    volatile unsigned int* borrar_matrix = (volatile unsigned int*)LED_MATRIX_0_BASE;
+    int i = 0;
+    while (i<LED_MATRIX_0_WIDTH*LED_MATRIX_0_HEIGHT)
+    {
+        *borrar_matrix = 0x00000000;
+        borrar_matrix++;
+        i++;
+    }
+}
+
+
+//Dibujar serpiente
+void dibujar_serpiente(GameState *snake){
+
+    for (int i = 0; i < snake->longitud; i++)
+    {
+        prender_led(*(snake->snake_x+i),*(snake->snake_y+i),snake->color_actual);
+    }
+
+}
+
+//Dibujar manzana
+void dibujar_manzana(int x, int y){
+    prender_led(x,y,COLOR_MANZANA);
+    prender_led(x,y+1,COLOR_MANZANA);
+    prender_led(x+1,y,COLOR_MANZANA);
+    prender_led(x+1,y+1,COLOR_MANZANA);
+
 
 }
