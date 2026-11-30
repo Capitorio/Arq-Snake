@@ -28,12 +28,12 @@ unsigned int leer_switch(){
 
 //FUNCIONES LEDS
 void prender_led(int x, int y, unsigned int color) {
-    volatile unsigned int* xy_led = (volatile unsigned int*)LED_MATRIX_0_BASE;
-    xy_led+=y+(x*LED_MATRIX_0_WIDTH);
-    *xy_led=color;
-
+    if (x >= 0 && x < LED_MATRIX_0_WIDTH && y >= 0 && y < LED_MATRIX_0_HEIGHT) {
+        volatile unsigned int* xy_led = (volatile unsigned int*)LED_MATRIX_0_BASE;
+        xy_led += x + (y * LED_MATRIX_0_WIDTH);
+        *xy_led = color;
+    }
 }
-
 //Limpiar tablero
 void limpiar_pantalla(){
     volatile unsigned int* borrar_matrix = (volatile unsigned int*)LED_MATRIX_0_BASE;
