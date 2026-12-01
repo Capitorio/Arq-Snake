@@ -9,7 +9,7 @@
 #define LED_MATRIX_0_WIDTH (0x23)
 #define LED_MATRIX_0_HEIGHT (0x19)
 
-//DEFINES SWITCHES
+//DEFINES DE SWITCHES
 #define SWITCHES_0_BASE (0xf0000dbc)
 #define SWITCHES_0_SIZE (0x4)
 #define SWITCHES_0_N (0x8)
@@ -33,9 +33,9 @@
 #define COLOR_MANZANA 0x0000FF00 // Verde (Rúbrica)
 #define NUM_COLORES   6
 
-// Paleta para Especial 1 (Inicia en Rojo por rúbrica, luego rota)
+// Paleta de colores
 static const unsigned int PALETA_COLORES[NUM_COLORES] = {
-    0x00FF0000, // 0: Rojo (Inicial)
+    0x00FF0000, // 0: Rojo 
     0x000000FF, // 1: Azul
     0x00FFFF00, // 2: Amarillo
     0x0000FFFF, // 3: Cian
@@ -54,9 +54,9 @@ typedef struct {
     int apple_y;
     
 
-    unsigned int color_actual; // Especial 1: Color vigente de la serpiente
-    int indice_color;          // Especial 1: Posición en PALETA_COLORES
-    int score;                 // Especial 2: Contador de manzanas comidas
+    unsigned int color_actual; // Sigue el color vigente de la serpiente
+    int indice_color;          // Rastro de la Posición en PALETA_COLORES
+    int score;                 // Es el Contador de manzanas comidas
 } GameState;
 
 #define DPAD_NINGUNO   0
@@ -64,12 +64,14 @@ typedef struct {
 #define DPAD_ABAJO     2
 #define DPAD_IZQUIERDA 3
 #define DPAD_DERECHA   4
-/*
-NOTAS: Ya quedo todo lo de hardware y registro en memoria, ya hay macros directo al dpad que te dicen si es arriba, abajo etc...
 
-*/
-//////////////////////////////////HARDWARE.C////////////////////////////////////////
-//FUNCIONES DPAD
+
+#define RETARDO 20000
+GameState juego;
+void generar_manzana(GameState *juego);
+
+
+//FUNCIONES de DPAD
 unsigned int leer_dpad(){
     volatile unsigned int* ptr_dpad=(volatile unsigned int*)D_PAD_0_BASE;
     if (*ptr_dpad!=0)
@@ -87,13 +89,13 @@ unsigned int leer_dpad(){
 
 }
 
-//FUNCIONES SWTICHES
+//FUNCIONES de SWTICHES
 unsigned int leer_switch(){
     volatile unsigned int* ptr_switches = (volatile unsigned int*)SWITCHES_0_BASE;
     return(*ptr_switches & 0x1);
 }
 
-//FUNCIONES LEDS
+//FUNCIONES de LEDS
 void prender_led(int x, int y, unsigned int color) {
     if (x >= 0 && x < LED_MATRIX_0_WIDTH && y >= 0 && y < LED_MATRIX_0_HEIGHT) {
         volatile unsigned int* xy_led = (volatile unsigned int*)LED_MATRIX_0_BASE;
@@ -101,7 +103,7 @@ void prender_led(int x, int y, unsigned int color) {
         *xy_led = color;
     }
 }
-//Limpiar tablero
+//Limpiar el tablero
 void limpiar_pantalla(){
     volatile unsigned int* borrar_matrix = (volatile unsigned int*)LED_MATRIX_0_BASE;
     int i = 0;
@@ -114,7 +116,7 @@ void limpiar_pantalla(){
 }
 
 
-//Dibujar serpiente
+//Dibujar la serpiente
 void dibujar_serpiente(GameState *snake){
 
     for (int i = 0; i < snake->longitud; i++)
@@ -124,7 +126,7 @@ void dibujar_serpiente(GameState *snake){
 
 }
 
-//Dibujar manzana
+//Dibujar la manzana
 void dibujar_manzana(int x, int y){
     prender_led(x,y,COLOR_MANZANA);
     prender_led(x,y+1,COLOR_MANZANA);
@@ -136,9 +138,176 @@ void dibujar_manzana(int x, int y){
 
 
 
+// Generador aleatorio simple
+static unsigned int semilla = 12345;
+
+static unsigned int numero_aleatorio(void) {
+    semilla = semilla * 1103515245u + 12345u;
+    return (semilla >> 16) & 0x7FFF;
+}
+
+void inicializar_juego(GameState *juego) {
+    int i;
+
+    juego->longitud = 4;
+
+    for (i = 0; i < 4; i++) {
+        juego->snake_x[i] = (LED_MATRIX_0_WIDTH / 2) - i;
+        juego->snake_y[i] = LED_MATRIX_0_HEIGHT / 2;
+    }
+
+    juego->dir_x = 1;
+    juego->dir_y = 0;
+    juego->score = 0;
+    juego->indice_color = 0;
+    juego->color_actual = PALETA_COLORES[0];
+
+    generar_manzana(juego);
+}
+
+void procesar_entrada(GameState *juego, unsigned int boton) {
+    if (boton == DPAD_ARRIBA && juego->dir_y != 1) {
+        juego->dir_x = 0;
+        juego->dir_y = -1;
+    } else if (boton == DPAD_ABAJO && juego->dir_y != -1) {
+        juego->dir_x = 0;
+        juego->dir_y = 1;
+    } else if (boton == DPAD_IZQUIERDA && juego->dir_x != 1) {
+        juego->dir_x = -1;
+        juego->dir_y = 0;
+    } else if (boton == DPAD_DERECHA && juego->dir_x != -1) {
+        juego->dir_x = 1;
+        juego->dir_y = 0;
+    }
+}
+
+void mover_serpiente(GameState *juego) {
+    int i;
+
+    for (i = juego->longitud - 1; i >= 1; i--) {
+        juego->snake_x[i] = juego->snake_x[i - 1];
+        juego->snake_y[i] = juego->snake_y[i - 1];
+    }
+
+    juego->snake_x[0] += juego->dir_x;
+    juego->snake_y[0] += juego->dir_y;
+}
+
+void generar_manzana(GameState *juego) {
+    int i, x, y, choca;
+
+    do {
+        x = numero_aleatorio() % (LED_MATRIX_0_WIDTH - 1);
+        y = numero_aleatorio() % (LED_MATRIX_0_HEIGHT - 1);
+
+        choca = 0;
+        for (i = 0; i < juego->longitud; i++) {
+            if ((juego->snake_x[i] == x || juego->snake_x[i] == x + 1) &&
+                (juego->snake_y[i] == y || juego->snake_y[i] == y + 1)) {
+                choca = 1;
+                break;
+            }
+        }
+    } while (choca);
+
+    juego->apple_x = x;
+    juego->apple_y = y;
+}
+
+void verificar_manzana(GameState *juego) {
+    long long hx = juego->snake_x[0];
+    long long hy = juego->snake_y[0];
+    long long cola_x, cola_y;
+    int i;
+
+    if ((hx == juego->apple_x || hx == juego->apple_x + 1) &&
+        (hy == juego->apple_y || hy == juego->apple_y + 1)) {
+
+        juego->score += 1;
+
+        if (juego->longitud + 4 <= TAMANO_MAX) {
+            cola_x = juego->snake_x[juego->longitud - 1];
+            cola_y = juego->snake_y[juego->longitud - 1];
+            for (i = 0; i < 4; i++) {
+                juego->snake_x[juego->longitud + i] = cola_x;
+                juego->snake_y[juego->longitud + i] = cola_y;
+            }
+            juego->longitud += 4;
+        }
+
+        juego->indice_color = (juego->indice_color + 1) % NUM_COLORES;
+        juego->color_actual = PALETA_COLORES[juego->indice_color];
+
+        generar_manzana(juego);
+    }
+}
+
+int verificar_colisiones(GameState *juego) {
+    int i;
+    long long hx = juego->snake_x[0];
+    long long hy = juego->snake_y[0];
+
+    if (hx < 0 || hx >= LED_MATRIX_0_WIDTH ||
+        hy < 0 || hy >= LED_MATRIX_0_HEIGHT) {
+        return 1;
+    }
+
+    for (i = 1; i < juego->longitud; i++) {
+        if (hx == juego->snake_x[i] && hy == juego->snake_y[i]) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+
     
 
 int main() {
-   
+    
+    int game_over = 0;
+    int i;
+    volatile int d;
+
+    inicializar_juego(&juego);
+
+    // Bucle principal del juego
+    while (1) {
+        // Se acabara el juego si el switch activo se reinicia
+        if (game_over) {
+            if (leer_switch() == 1) {
+                inicializar_juego(&juego);
+                game_over = 0;
+            }
+            continue;
+        }
+
+        // Si el switch se activa, el juego se reinicia
+        if (leer_switch() == 1) {
+            inicializar_juego(&juego);
+            game_over = 0;
+            continue;
+        }
+
+        procesar_entrada(&juego, leer_dpad());
+        mover_serpiente(&juego);
+        verificar_manzana(&juego);
+
+        if (verificar_colisiones(&juego) == 1) {
+            printf("Game Over. Score: %d\n", juego.score);
+            game_over = 1;
+            continue;
+        }
+
+        limpiar_pantalla();
+        dibujar_manzana(juego.apple_x, juego.apple_y);
+        dibujar_serpiente(&juego);
+
+        for (i = 0; i < RETARDO; i++) {
+            d = i;
+        }
+    }
+
     return 0;
 }

@@ -1,8 +1,9 @@
-#include<stdio.h>
-#include<stdlib.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include "common.h"
 #include "hardware.h"
-//FUNCIONES DPAD
+
+//FUNCIONES de DPAD
 unsigned int leer_dpad(){
     volatile unsigned int* ptr_dpad=(volatile unsigned int*)D_PAD_0_BASE;
     if (*ptr_dpad!=0)
@@ -20,13 +21,13 @@ unsigned int leer_dpad(){
 
 }
 
-//FUNCIONES SWTICHES
+//FUNCIONES de SWTICHES
 unsigned int leer_switch(){
     volatile unsigned int* ptr_switches = (volatile unsigned int*)SWITCHES_0_BASE;
     return(*ptr_switches & 0x1);
 }
 
-//FUNCIONES LEDS
+//FUNCIONES de LEDS
 void prender_led(int x, int y, unsigned int color) {
     if (x >= 0 && x < LED_MATRIX_0_WIDTH && y >= 0 && y < LED_MATRIX_0_HEIGHT) {
         volatile unsigned int* xy_led = (volatile unsigned int*)LED_MATRIX_0_BASE;
@@ -34,7 +35,7 @@ void prender_led(int x, int y, unsigned int color) {
         *xy_led = color;
     }
 }
-//Limpiar tablero
+//Limpiar el tablero
 void limpiar_pantalla(){
     volatile unsigned int* borrar_matrix = (volatile unsigned int*)LED_MATRIX_0_BASE;
     int i = 0;
@@ -47,7 +48,7 @@ void limpiar_pantalla(){
 }
 
 
-//Dibujar serpiente
+//Dibujar la serpiente
 void dibujar_serpiente(GameState *snake){
 
     for (int i = 0; i < snake->longitud; i++)
@@ -57,7 +58,7 @@ void dibujar_serpiente(GameState *snake){
 
 }
 
-//Dibujar manzana
+//Dibujar la manzana
 void dibujar_manzana(int x, int y){
     prender_led(x,y,COLOR_MANZANA);
     prender_led(x,y+1,COLOR_MANZANA);
