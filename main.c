@@ -9,7 +9,7 @@ NOTAS: Ya quedo todo lo de hardware y registro en memoria, ya hay macros directo
 */
 
 
-
+    
 
 int main() {
    
